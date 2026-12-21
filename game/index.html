@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Moonkeeper's Conservatory — an escape room</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌙%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -14,8 +15,10 @@
       <p id="objective">Find a way out before moonset.</p>
     </div>
     <div id="meters">
+      <span id="night" title="This night's re-rolled answers">Night I</span>
       <span id="timer" title="Time to moonset">🌙 10:00</span>
       <span id="score" title="Score">★ 0</span>
+      <button id="journal-btn" title="Clue journal (J)">✦ Journal</button>
       <button id="hint-btn" disabled>Hint</button>
       <button id="mute-btn">Sound on</button>
       <button id="restart-btn">Restart</button>
@@ -27,12 +30,13 @@
     <aside id="panel" hidden></aside>
     <div id="overlay">
       <div id="overlay-card">
-        <p class="eyebrow">ONE ROOM · THREE LOCKS · ONE MOON</p>
+        <p class="eyebrow">ONE ROOM · THREE LOCKS · ONE MOON · EVERY NIGHT RE-ROLLED</p>
         <h2>The Moonkeeper's<br>Conservatory</h2>
         <p>The keeper locked the glasshouse at dusk and hid every key in plain sight.
            Chain the clues — rug, drawer, clock, telescope, safe, cabinet — and open
-           the chained door before the moon sets.</p>
-        <p class="how">Click objects to examine · number keys pick inventory · <b>H</b> hint · <b>R</b> restart</p>
+           the chained door before the moon sets. The clock's time, the star code and
+           the dial order change every night; escape once to unlock Night II.</p>
+        <p class="how">Click objects to examine · <b>J</b> clue journal · number keys pick inventory · <b>H</b> hint · <b>R</b> restart</p>
         <button id="start-btn">Step inside</button>
       </div>
     </div>
