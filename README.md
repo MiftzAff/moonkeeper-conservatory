@@ -4,22 +4,34 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/MiftzAff/moonkeeper-conservatory/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/MiftzAff/moonkeeper-conservatory/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-**The Moonkeeper's Conservatory — one room, three locks, one moon.** A complete
-escape-room game in the browser, drawn entirely in code: a moonlit glasshouse
-in a single frame — arched moon window, the keeper's star chart, a stopped
-wall clock, three gilt book spines under an owl's supervision, a locked desk
-drawer, a keypad safe, a three-dial cabinet, a lensless telescope, and the
-chained door with its star-shaped socket and silver padlock.
+**The Moonkeeper's Conservatory — one room, three locks, one moon, every
+night re-rolled.** A complete escape-room game in the browser, drawn
+entirely in code: a living moonlit glasshouse in a single frame — arched
+moon window with drifting moonbeams and a shooting star, the keeper's
+star chart, a ticking wall clock, three gilt book spines under a blinking
+owl's supervision, a locked desk drawer, a keypad safe, a three-dial
+cabinet, a lensless telescope, a cat asleep on the rug, and the chained
+door with its star-shaped socket and silver padlock. Candle flicker,
+pendulum sway, plant sway, dust motes and hover glow keep the room alive.
+
+**Replayable by seed:** every run rolls a new night from a seed shown in
+the HUD — the clock's roman-numeral time, the star-cluster counts that
+form the safe code, and the book-spine dial order all change, while every
+clue stays in plain sight and always agrees with its lock. Escape once to
+unlock **Night II**: a four-cluster code, a seven-minute moon, and a
+score bonus. Best escape time per night is kept locally.
 
 **The chain, every clue in plain sight:** something glints under the rug
-(brass key) → the desk drawer (crank handle + the note “VII:XXV”) → wind the
-clock and set 7:25 (moon lens) → fit the lens and count the constellation's
-clusters, 4 · 1 · 8 → the safe keypad (silver key) → the cabinet dials in
-book-spine order, ☾ ♆ ★ (star medallion) → socket the medallion, turn the
-silver key, and walk out under the moon. No dead ends: wrong codes, times
-and dials only buzz, shake and cost a little score; a hint unlocks once the
-room has stalled, and the ten-minute moon timer, score and S–D grade judge
-the escape. Procedural WebAudio ticks, clicks, dials and chimes under it all.
+(brass key) → the desk drawer (crank handle + the keeper's note in roman
+numerals) → wind the clock and set the note's time (moon lens) → fit the
+lens and count the constellation's clusters → the safe keypad (silver
+key) → the cabinet dials in book-spine order (star medallion) → socket
+the medallion, turn the silver key, and walk out under the moon. A clue
+journal (**J**) logs everything found; the teapot, candle, letter,
+moonflowers and owl reward examining. No dead ends: wrong codes, times
+and dials only buzz, shake and cost a little score; a hint unlocks once
+the room has stalled, and the moon timer, score and S–D grade judge the
+escape. Procedural WebAudio ticks, clicks, dials and chimes under it all.
 
 ## Controls
 
@@ -27,6 +39,7 @@ the escape. Procedural WebAudio ticks, clicks, dials and chimes under it all.
 |---|---|
 | Click objects | examine, open close-ups, pick up |
 | Keypad / dials / clock buttons | enter codes, turn dials, set the hands |
+| `J` | clue journal |
 | `1`–`5` | select inventory item |
 | `H` | hint (once stalled) · `R` restart · `Esc` close panel |
 
@@ -41,14 +54,15 @@ Or open `game/index.html` in a desktop browser — it plays offline from its
 own files, no network request. `node main.ts` writes the make.fun hand-in
 (`game/`, `screenshots/`, `dossier.json`) to `/output` (or
 `$MAKEFUN_OUTPUT_DIR`). Screenshot poses live at
-`game/index.html?shot=cover|keypad|dials|escape`. Tests:
-`node --test tests/escape.test.mjs`.
+`game/index.html?shot=cover|keypad|dials|escape` (pinned seed #777001).
+Tests: `node --test tests/escape.test.mjs` — the full chain across seeds
+and both nights, clue/solution agreement, journal, hint gating.
 
 ## Source layout
 
-- `game/js/room.js` — paints the one room in a single frame; hotspots
-- `game/js/puzzles.js` — the escape chain, inventory, hints, scoring (pure)
-- `game/js/main.js` — clicks, close-up panels (keypad/dials/clock), HUD
+- `game/js/room.js` — paints the one living room in a single frame; hotspots
+- `game/js/puzzles.js` — seeded solutions, escape chain, journal, hints (pure)
+- `game/js/main.js` — clicks, close-up panels, journal, Night II, HUD
 - `game/js/audio.js` — procedural WebAudio; `game/js/shots.js` — shot poses
 - `game/index.html`, `game/styles.css` — HUD, inventory bar, panels
 
