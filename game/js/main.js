@@ -1,7 +1,12 @@
-// main.js — wiring: canvas clicks, close-up panels, inventory, HUD, timer.
+// main.js — wiring: canvas clicks, close-up panels, clue journal, HUD.
 // The chain itself lives in puzzles.js, the painting in room.js; this file
-// only turns clicks into actions and actions into feedback.
-import { ACTIONS, ITEMS, DIAL_SYMBOLS, grade, has, hintReady, newGame, objective, tick, useHint } from "./puzzles.js";
+// only turns clicks into actions and actions into feedback. Every night
+// re-rolls its answers from a seed; escaping unlocks Night II, a harder
+// re-roll (4-star code, shorter moon) with the best escape kept locally.
+import {
+  ACTIONS, EXAMINE, ITEMS, DIAL_SYMBOLS, SYMBOL_NAMES, bookText, clusterText,
+  grade, has, hintReady, newGame, noteText, objective, roman, tick, useHint,
+} from "./puzzles.js";
 import { drawRoom, hotspotAt } from "./room.js";
 import { sfx, toggleMute } from "./audio.js";
 import { shotFromUrl } from "./shots.js";
@@ -9,6 +14,19 @@ import { shotFromUrl } from "./shots.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("room"), ctx = canvas.getContext("2d");
 let state = newGame(), hover = null, panelId = null, toastTimer = 0, lastTickSec = -1;
+const bestKey = (night) => `moonkeeper-best-night${night}`;
+function bestTime(night) {
+  try { const v = Number(localStorage.getItem(bestKey(night))); return v > 0 ? v : null; }
+  catch { return null; }
+}
+function saveBest(night, secs) {
+  try {
+    const prev = bestTime(night);
+    if (!prev || secs < prev) localStorage.setItem(bestKey(night), String(Math.floor(secs)));
+    return bestTime(night);
+  } catch { return null; }
+}
+const fmtTime = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
 
 function toast(msg) {
   const el = $("toast"); el.textContent = msg; el.classList.add("show");
@@ -26,6 +44,7 @@ function apply(result) {
 function refresh() {
   $("objective").textContent = objective(state);
   $("score").textContent = `★ ${state.score}`;
+  $("night").textContent = `Night ${state.night === 2 ? "II" : "I"} · seed #${state.seed}`;
   const inv = $("inventory"); inv.innerHTML = "";
   const slots = Math.max(5, state.inventory.length);
   for (let i = 0; i < slots; i++) {
@@ -37,6 +56,7 @@ function refresh() {
   }
   $("hint-btn").disabled = !hintReady(state);
   $("hint-btn").textContent = hintReady(state) ? "Hint ✦" : "Hint";
+  $("journal-btn").textContent = `✦ Journal ${state.journal.length ? `(${state.journal.length})` : ""}`;
 }
 function closePanel() { panelId = null; $("panel").hidden = true; }
 function openPanel(id, title, bodyHtml, wire) {
@@ -48,53 +68,77 @@ function openPanel(id, title, bodyHtml, wire) {
   if (wire) wire(p);
 }
 const btn = (label, fn) => `<div class="row"><button data-act>${label}</button></div>`;
+function examinePanel(id, title, extra = "") {
+  const r = EXAMINE[id](state);
+  openPanel(id, title, `<p>${r.message}</p>${extra}
+    <p class="clue">Logged in your journal ✦ — press J any time.</p>`);
+  refresh();
+}
+
+// ---- clue journal ---------------------------------------------------------
+function openJournal() {
+  const rows = state.journal.length
+    ? state.journal.map((j) =>
+        `<li><span class="j-icon">${j.icon}</span><div><b>${j.title}</b><br>${j.text}</div></li>`).join("")
+    : `<li><div>Nothing yet. Click anything that catches the moonlight.</div></li>`;
+  openPanel("journal", "✦ Clue journal",
+    `<p>Night ${state.night === 2 ? "II" : "I"} · seed #${state.seed} — every clue, in plain sight.</p>
+     <ul class="journal">${rows}</ul>`);
+}
 
 // ---- close-up panels, one per hotspot -----------------------------------
 const PANELS = {
-  window() {
-    openPanel("window", "🌙 Moon window",
-      `<p>The moon is climbing. When it sets, the keeper returns — and the
-       conservatory locks for a year.</p>
-       <p class="clue">Bars, glass, and a very smug moon. The way out is the door.</p>`);
-  },
+  window: () => examinePanel("window", "🌙 Moon window"),
+  teapot: () => examinePanel("teapot", "🫖 Cold teapot"),
+  plants: () => examinePanel("plants", "🌿 Moonflowers"),
+  owl: () => examinePanel("owl", "🦉 The owl"),
+  candle: () => examinePanel("candle", "🕯️ Candle"),
+  letter: () => examinePanel("letter", "✉️ Keeper's letter"),
   chart() {
+    EXAMINE.chart(state);
     openPanel("chart", "✦ Star chart",
-      `<p>Three clusters, inked by the keeper's own hand, circled twice.</p>
-       <p class="clue">${state.starsRead ? "Counted through the lens: 4 · 1 · 8." :
-         "Too faint to count with the naked eye. A lens would help."}</p>`);
+      `<p>${state.solution.clusters.length} clusters, inked by the keeper's own hand, circled twice.</p>
+       <p class="clue">${state.starsRead ? `Counted through the lens: ${clusterText(state.solution)}.`
+         : "Too faint to count with the naked eye. A lens would help."}</p>`);
+    refresh();
   },
   books() {
+    EXAMINE.books(state);
     openPanel("books", "📚 Book spines",
       `<p>Three gilt spines stand proud of the rest, numbered by a careful hand:</p>
-       <p class="clue">1 · ☾ moon &nbsp; 2 · ♆ sea &nbsp; 3 · ★ star</p>
+       <p class="clue">${bookText(state.solution)}</p>
        <p>An owl supervises. It has seen every keeper try.</p>`);
+    refresh();
   },
   rug() {
-    if (state.rugLifted) return toast("Just floorboards and old dust now.");
+    if (state.rugLifted) return toast("Just floorboards and old dust now. The cat approves.");
     apply(ACTIONS.liftRug(state));
   },
   desk() {
-    openPanel("desk", "🗄️ Desk drawer",
+    openPanel("desk", "🔒 Desk drawer",
       state.drawerOpen
         ? `<p>Open. The keeper's note remains:</p>
-           <p class="clue">“Wind me, then set me where the moon rises — VII:XXV.”</p>`
+           <p class="clue">${noteText(state.solution)}</p>`
         : `<p>A small brass lock on the drawer. ${has(state, "brassKey")
             ? "Your brass key looks exactly its size." : "It wants a small brass key."}</p>
            ${btn(has(state, "brassKey") ? "Unlock with the brass key" : "Try the drawer")}`,
       (p) => { const b = p.querySelector("[data-act]"); if (b) b.onclick = () => { apply(ACTIONS.openDrawer(state)); if (state.drawerOpen) PANELS.desk(); }; });
   },
   clock() {
+    const sol = state.solution;
     openPanel("clock", "🕰️ Wall clock",
-      `<p>${state.clockOpen ? "Its little compartment hangs open." :
-          state.clockWound ? "Wound and ticking. Now set the hands." :
-          "Stopped, its winding square bare."}</p>
+      `<p>${state.clockOpen ? "Its little compartment hangs open."
+          : state.clockWound ? "Wound and ticking. Now set the hands."
+          : "Stopped, its winding square bare."}</p>
        <div class="big-readout">${state.clock.hour}:${String(state.clock.minute).padStart(2, "0")}</div>
        <div class="row">
          <button data-h="-1">Hour −</button><button data-h="1">Hour +</button>
          <button data-m="-5">Min −5</button><button data-m="5">Min +5</button>
        </div>
        ${state.clockWound ? "" : btn(has(state, "crank") ? "Fit the crank and wind" : "Wind the clock")}
-       <p class="clue">The note said VII:XXV — 7:25.</p>`,
+       <p class="clue">${state.drawerOpen
+         ? `The note said ${roman(sol.clockTime.hour)}:${roman(sol.clockTime.minute)}.`
+         : "Somewhere, a note names its time."}</p>`,
       (p) => {
         p.querySelectorAll("[data-h]").forEach((b) => b.onclick = () => {
           sfx.dial(); const h = ((state.clock.hour - 1 + +b.dataset.h + 12) % 12) + 1;
@@ -113,42 +157,44 @@ const PANELS = {
       `<p>${state.lensFitted ? "The moon lens is fitted; the constellation burns clear."
           : has(state, "moonLens") ? "The moon lens would fit its empty ring."
           : "A fine brass telescope, missing its lens, aimed at the chart's stars."}</p>
+       ${state.starsRead ? `<p class="clue">Clusters: ${clusterText(state.solution)}</p>` : ""}
        ${btn(state.starsRead ? "Look again" : has(state, "moonLens") || state.lensFitted ? "Fit the lens and look" : "Look through it")}`,
       (p) => p.querySelector("[data-act]").onclick = () => { apply(ACTIONS.useTelescope(state)); PANELS.telescope(); });
   },
   safe() {
-    let code = "";
+    const len = state.solution.clusters.length;
+    let code = state.poseCode || ""; // screenshot pose may pre-enter digits
+    const read = () => (code + "_".repeat(len)).slice(0, len).split("").join(" ");
     openPanel("safe", "🔐 Keypad safe",
       state.safeOpen ? `<p>Open, on green velvet. The silver key is yours.</p>`
-        : `<p>Three digits. The keeper trusted the sky to remember them.</p>
-           <div class="big-readout" id="safe-read">_ _ _</div>
+        : `<p>${len === 4 ? "Four" : "Three"} digits. The keeper trusted the sky to remember them.</p>
+           <div class="big-readout" id="safe-read">${read()}</div>
            <div class="keypad">${[1,2,3,4,5,6,7,8,9,"C",0,"⏎"].map((k) => `<button data-k="${k}">${k}</button>`).join("")}</div>`,
       (p) => p.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
         const k = b.dataset.k; sfx.keypad();
         if (k === "C") code = "";
-        else if (k === "⏎" || code.length === 3) { /* handled below */ }
-        else code = (code + k).slice(0, 3);
-        if (k !== "C" && (k === "⏎" || code.length === 3) && code.length === 3) {
+        else if (k !== "⏎") code = (code + k).slice(0, len);
+        if (k !== "C" && (k === "⏎" || code.length === len) && code.length === len) {
           const r = ACTIONS.trySafe(state, code); code = "";
           if (!r.ok) p.classList.remove("shake"), void p.offsetWidth, p.classList.add("shake");
           apply(r); if (state.safeOpen) PANELS.safe();
         }
-        const read = p.querySelector("#safe-read");
-        if (read) read.textContent = (code + "___").slice(0, 3).split("").join(" ");
+        const el = p.querySelector("#safe-read");
+        if (el) el.textContent = read();
       }));
   },
   cabinet() {
-    openPanel("cabinet", "🗄️ Dial cabinet",
+    openPanel("cabinet", "◉ Dial cabinet",
       state.cabinetOpen ? `<p>Open. The medallion's cushion keeps its star-shaped dent.</p>`
         : `<p>Three brass dials, six symbols each. The room shows the order somewhere.</p>
            <div class="dials">${state.dials.map((d, i) => `
              <div class="dial"><button data-d="${i}" data-dir="1">▲</button>
              <div class="face">${DIAL_SYMBOLS[d]}</div>
-             <button data-d="${i}" data-dir="-1">▼</button><p>dial ${i + 1}</p></div>`).join("")}
+             <button data-d="${i}" data-dir="-1">▼</button><p>dial ${i + 1} · ${SYMBOL_NAMES[d]}</p></div>`).join("")}
            </div>${btn("Try the dial lock")}`,
       (p) => {
         p.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => {
-          sfx.dial(); ACTIONS.turnDial(state, +b.dataset.d, +b.dataset.dir); PANELS.cabinet();
+          sfx.dial(); toast(ACTIONS.turnDial(state, +b.dataset.d, +b.dataset.dir).message); PANELS.cabinet();
         });
         const t = p.querySelector("[data-act]");
         if (t) t.onclick = () => {
@@ -175,22 +221,30 @@ const PANELS = {
 };
 
 function showWin() {
-  const mins = Math.floor(state.elapsed / 60), secs = Math.floor(state.elapsed % 60);
+  const best = saveBest(state.night, state.elapsed);
   $("overlay").hidden = false;
   $("overlay-card").innerHTML = `
-    <p class="eyebrow">THE MOONKEEPER'S CONSERVATORY</p>
+    <p class="eyebrow">THE MOONKEEPER'S CONSERVATORY · NIGHT ${state.night === 2 ? "II" : "I"}</p>
     <h2>Out, under<br>the moon 🌙</h2>
-    <p>Escaped in <b>${mins}:${String(secs).padStart(2, "0")}</b> · score <b>★ ${state.score}</b>
-       · grade <b>${grade(state)}</b> · hints ${state.hintsUsed} · wrong tries ${state.wrong}</p>
+    <p>Escaped in <b>${fmtTime(state.elapsed)}</b> · score <b>★ ${state.score}</b>
+       · grade <b>${grade(state)}</b> · hints ${state.hintsUsed} · wrong tries ${state.wrong}
+       ${best ? `· best <b>${fmtTime(best)}</b>` : ""}</p>
     <p class="how">Rug → drawer → clock → telescope → safe → cabinet → door.
-       Every clue was in plain sight.</p>
-    <button id="again-btn">Lock me in again</button>`;
-  $("again-btn").onclick = restart;
+       Every clue was in plain sight — and tomorrow night, every answer changes.</p>
+    <div class="row">
+      ${state.night === 1 ? `<button id="night2-btn">🌙 Night II — harder</button>` : ""}
+      <button id="again-btn">Lock me in again</button>
+    </div>`;
+  $("again-btn").onclick = () => restart(state.night);
+  const n2 = $("night2-btn");
+  if (n2) n2.onclick = () => restart(2);
 }
-function restart() {
-  state = newGame(); state.started = true;
+function restart(night = 1, seed) {
+  state = newGame({ night, seed }); state.started = true;
   $("overlay").hidden = true; closePanel();
-  toast("Locked in again. Something glints under the rug…");
+  toast(night === 2
+    ? "Night II. Four star clusters, a shorter moon — everything re-rolled."
+    : "Locked in again. Something glints under the rug…");
   refresh();
 }
 
@@ -213,13 +267,15 @@ $("start-btn").onclick = () => {
   state.started = true; $("overlay").hidden = true; sfx.unlock();
   toast("Locked in. Click anything that catches the moonlight."); refresh();
 };
-$("restart-btn").onclick = restart;
+$("restart-btn").onclick = () => restart(state.night);
+$("journal-btn").onclick = () => { sfx.click(); panelId === "journal" ? closePanel() : openJournal(); };
 $("mute-btn").onclick = (e) => { e.target.textContent = toggleMute() ? "Sound off" : "Sound on"; };
 $("hint-btn").onclick = () => apply(useHint(state));
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") closePanel();
-  if (e.key === "r" || e.key === "R") restart();
+  if (e.key === "r" || e.key === "R") restart(state.night);
   if (e.key === "h" || e.key === "H") apply(useHint(state));
+  if (e.key === "j" || e.key === "J") panelId === "journal" ? closePanel() : openJournal();
   const n = parseInt(e.key, 10);
   if (n >= 1 && state.inventory[n - 1]) { state.selected = state.inventory[n - 1]; refresh(); }
 });
@@ -227,6 +283,7 @@ addEventListener("keydown", (e) => {
 // ---- screenshot poses & main loop ----------------------------------------
 const shot = shotFromUrl();
 if (shot) {
+  state = newGame({ seed: shot.seed, night: shot.night || 1 });
   state.started = true; shot.build(state);
   state.elapsed = shot.elapsed; state.sinceProgress = 30;
   tick(state, 0); $("overlay").hidden = true;
