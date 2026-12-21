@@ -1,0 +1,102 @@
+/* The Moonkeeper's Conservatory — HUD, inventory and close-up panels.
+   The room itself is painted on canvas (js/room.js); everything a player
+   must read at a glance — objective, timer, inventory, keypad — is DOM. */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: #0b1026; }
+body {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #f3e9cf;
+  background:
+    radial-gradient(1100px 520px at 72% -8%, #2c3a6e 0%, transparent 60%),
+    radial-gradient(800px 500px at 8% 110%, #17352f 0%, transparent 55%),
+    #0b1026;
+}
+#stage { max-width: 1320px; margin: 0 auto; padding: 10px 14px 12px; }
+#hud { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding: 2px 2px 8px; }
+#hud h1 { margin: 0; font-size: 27px; letter-spacing: .4px; color: #ffe9b0; text-shadow: 0 2px 14px #0009; }
+#objective { margin: 3px 0 0; font-style: italic; color: #c9d4ff; font-size: 16px; }
+#meters { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+#timer, #score {
+  background: #141c3dcc; border: 1px solid #c9a44c88; border-radius: 999px;
+  padding: 6px 13px; min-width: 92px; text-align: center; font-variant-numeric: tabular-nums;
+}
+#timer.low { color: #ffb3a0; border-color: #ff8a70; }
+button {
+  font-family: inherit; font-size: 15px; cursor: pointer;
+  color: #ffe9b0; background: #22305e; border: 1px solid #c9a44c;
+  border-radius: 999px; padding: 6px 14px;
+}
+button:hover:not(:disabled) { background: #2e4078; }
+button:disabled { opacity: .38; cursor: default; }
+#room-wrap {
+  position: relative; border: 3px solid #c9a44c; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 24px 70px #000c, inset 0 0 0 1px #000;
+  aspect-ratio: 16 / 9; background: #101736;
+}
+#room { width: 100%; height: 100%; display: block; cursor: pointer; }
+#toast {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%) translateY(-8px);
+  background: #0d1430e6; border: 1px solid #ffe9b0; color: #ffe9b0; border-radius: 999px;
+  padding: 8px 18px; font-size: 17px; opacity: 0; pointer-events: none; transition: .25s;
+  max-width: 86%; text-align: center;
+}
+#toast.show { opacity: 1; transform: translateX(-50%); }
+#panel {
+  position: absolute; right: 18px; top: 54px; width: 330px; max-height: calc(100% - 80px);
+  overflow: auto; background: linear-gradient(165deg, #1d2850f2, #111938f5);
+  border: 2px solid #c9a44c; border-radius: 14px; padding: 16px 18px;
+  box-shadow: 0 18px 50px #000b;
+}
+#panel h3 { margin: 0 34px 6px 0; color: #ffe9b0; font-size: 21px; }
+#panel p { margin: 6px 0; line-height: 1.45; color: #e8e2cc; }
+#panel .clue { font-style: italic; color: #bcd0ff; border-left: 3px solid #c9a44c; padding-left: 10px; }
+#panel .close { position: absolute; right: 10px; top: 10px; padding: 2px 10px; }
+#panel .row { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+#panel .big-readout {
+  font-size: 40px; letter-spacing: 10px; text-align: center; color: #9ff5d2;
+  background: #07130f; border: 1px inset #2f6b52; border-radius: 10px; padding: 8px 0 8px 10px;
+  font-family: "Courier New", monospace; min-height: 64px;
+}
+.keypad { display: grid; grid-template-columns: repeat(3, 74px); gap: 8px; justify-content: center; margin: 12px 0; }
+.keypad button { font-size: 22px; padding: 11px 0; border-radius: 12px; background: #2a3768; }
+.dials { display: flex; gap: 14px; justify-content: center; margin: 12px 0; }
+.dial { text-align: center; }
+.dial .face {
+  width: 78px; height: 78px; border-radius: 50%; margin: 6px 0;
+  background: radial-gradient(circle at 38% 32%, #ffe9b0, #c9a44c 55%, #7a5c1e);
+  color: #241a05; font-size: 38px; display: grid; place-items: center;
+  border: 3px solid #5c4514; box-shadow: inset 0 -8px 16px #0006, 0 6px 14px #0008;
+}
+.shake { animation: shake .38s; }
+@keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } }
+#overlay {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: linear-gradient(180deg, #0b102655, #0b1026b8);
+}
+#overlay[hidden] { display: none; }
+#overlay-card {
+  text-align: center; max-width: 620px; margin: 18px; padding: 26px 38px;
+  background: #101938e8; border: 2px solid #c9a44c; border-radius: 18px; box-shadow: 0 24px 70px #000;
+}
+#overlay-card .eyebrow { letter-spacing: 3px; color: #9fb4ff; font-size: 13px; margin: 0; }
+#overlay-card h2 { margin: 8px 0; font-size: 44px; line-height: 1.08; color: #ffe9b0; }
+#overlay-card p { line-height: 1.5; }
+#overlay-card .how { color: #c9d4ff; font-size: 14px; }
+#start-btn { font-size: 20px; padding: 11px 30px; background: #c9a44c; color: #241a05; font-weight: bold; }
+#inventory-bar { display: flex; align-items: center; gap: 14px; padding: 10px 2px 0; }
+#inventory-label { letter-spacing: 2px; font-size: 13px; color: #9fb4ff; }
+#inventory { display: flex; gap: 8px; }
+.slot {
+  width: 118px; min-height: 54px; border: 1.5px dashed #5b6ca8; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #7787bd; font-size: 12px; background: #11193899; padding: 4px;
+}
+.slot.filled { border-style: solid; border-color: #c9a44c; color: #ffe9b0; background: #1d2850; }
+.slot .icon { font-size: 24px; line-height: 1.1; }
+.slot.selected { outline: 2px solid #9ff5d2; }
+#message { margin: 0 0 0 auto; font-style: italic; color: #c9d4ff; text-align: right; max-width: 420px; }
+@media (max-width: 900px) {
+  #hud { flex-direction: column; align-items: start; }
+  .slot { width: 86px; } #message { display: none; }
+  #panel { width: min(330px, 92%); }
+}

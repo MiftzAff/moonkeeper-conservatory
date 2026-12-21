@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Moonkeeper's Conservatory — an escape room</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main id="stage">
+  <header id="hud">
+    <div id="title-block">
+      <h1>The Moonkeeper's Conservatory</h1>
+      <p id="objective">Find a way out before moonset.</p>
+    </div>
+    <div id="meters">
+      <span id="timer" title="Time to moonset">🌙 10:00</span>
+      <span id="score" title="Score">★ 0</span>
+      <button id="hint-btn" disabled>Hint</button>
+      <button id="mute-btn">Sound on</button>
+      <button id="restart-btn">Restart</button>
+    </div>
+  </header>
+  <section id="room-wrap">
+    <canvas id="room" width="1280" height="720" aria-label="One locked conservatory room: desk, clock, telescope, safe, cabinet and a chained door. Click objects to examine them."></canvas>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <aside id="panel" hidden></aside>
+    <div id="overlay">
+      <div id="overlay-card">
+        <p class="eyebrow">ONE ROOM · THREE LOCKS · ONE MOON</p>
+        <h2>The Moonkeeper's<br>Conservatory</h2>
+        <p>The keeper locked the glasshouse at dusk and hid every key in plain sight.
+           Chain the clues — rug, drawer, clock, telescope, safe, cabinet — and open
+           the chained door before the moon sets.</p>
+        <p class="how">Click objects to examine · number keys pick inventory · <b>H</b> hint · <b>R</b> restart</p>
+        <button id="start-btn">Step inside</button>
+      </div>
+    </div>
+  </section>
+  <footer id="inventory-bar">
+    <span id="inventory-label">INVENTORY</span>
+    <div id="inventory"></div>
+    <p id="message">Click anything that catches the moonlight.</p>
+  </footer>
+</main>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
