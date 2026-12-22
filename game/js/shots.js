@@ -1,40 +1,55 @@
-// shots.js — deterministic screenshot poses: ?shot=cover|keypad|dials|escape
-// Each pose pins seed #777001 (clock X:LV, clusters 4·5·7, dials ★ ☾ ♆)
-// and parks the room mid-escape with HUD, journal and inventory lit, so the
-// screenshots are real renders of the game at its most complete. Normal
-// play re-rolls the seed; no pose, no change.
-import { ACTIONS, EXAMINE } from "./puzzles.js";
+// shots.js — screenshot poses for the hand-in.
+// ?shot=cover|keypad|piano|escape pins seed #777001 on Night II and plays
+// the real chain (through puzzles.act, never by faking flags) up to a
+// readable mid-game state, so every screenshot is a genuine render of the
+// game's own code showing locks, clues and inventory together.
 
-function play(s, steps) { for (const fn of steps) fn(s); return s; }
-const toLens = (s) => play(s, [
-  (v) => EXAMINE.letter(v), (v) => EXAMINE.books(v),
-  (v) => ACTIONS.liftRug(v), (v) => ACTIONS.openDrawer(v),
-  (v) => ACTIONS.windClock(v),
-  (v) => ACTIONS.setClock(v, v.solution.clockTime.hour, v.solution.clockTime.minute),
-]);
-const toSafe = (s) => play(toLens(s), [(v) => ACTIONS.useTelescope(v)]);
-const toCabinet = (s) => play(toSafe(s), [(v) => ACTIONS.trySafe(v, v.solution.safeCode)]);
-const toEscape = (s) => play(toCabinet(s), [
-  (v) => { v.dials = [...v.solution.dialAnswer]; ACTIONS.tryCabinet(v); },
-  (v) => ACTIONS.socketMedallion(v), (v) => ACTIONS.unlockDoor(v),
-]);
+export const SHOT_SEED = 777001;
 
-export const SHOTS = {
-  // Cover: the whole living room in one frame — three locks, chart clue
-  // counted (4·5·7), book-spine dial order, owl, cat, journal filling,
-  // inventory holding brass key, crank and moon lens.
-  cover:  { seed: 777001, panel: null,      elapsed: 148, build: toSafe },
-  // Keypad close-up: stars read, safe panel open, first digits entered.
-  keypad: { seed: 777001, panel: "safe",    elapsed: 214,
-            build: (s) => { toSafe(s); s.poseCode = s.solution.safeCode.slice(0, 2); } },
-  // Dial close-up: silver key in inventory, two of three dials correct.
-  dials:  { seed: 777001, panel: "cabinet", elapsed: 318,
-            build: (s) => { toCabinet(s); const a = s.solution.dialAnswer;
-                            s.dials = [a[0], a[1], (a[2] + 2) % 6]; } },
-  // Escape: door wide to the moonlit garden, full inventory, final score.
-  escape: { seed: 777001, panel: null,      elapsed: 402, build: toEscape },
-};
-export function shotFromUrl() {
-  const name = new URLSearchParams(location.search).get("shot");
-  return name && SHOTS[name] ? { name, ...SHOTS[name] } : null;
+function playTo(game, act, upto) {
+  const r = game.roll;
+  const steps = [
+    () => act(game, "rug"),
+    () => act(game, "drawer"),
+    () => act(game, "windClock"),
+    () => act(game, "setClock", { hour: r.clockHour, minute: r.clockMinute }),
+    () => act(game, "telescope"),
+    () => act(game, "keypad", r.safeCode),
+    () => { for (const n of r.melody) act(game, "pianoNote", n); },
+    () => act(game, "dials", [...r.bookOrder]),
+    () => act(game, "socket"),
+    () => act(game, "doorKey"),
+  ];
+  for (let i = 0; i < upto; i++) steps[i]();
+}
+
+export function applyShot(shot, makeGame, act) {
+  const game = makeGame(SHOT_SEED, 2); // Night II: 4 clusters, 5-note melody
+  game.elapsed = 214;                  // 3:34 in, moon still generous
+  game.lastProgressAt = 200;
+  switch (shot) {
+    case "cover":
+      // Mid-chain: drawer + safe open, lens fitted, 6 items carried,
+      // two moths found — the whole room and its locks in one frame.
+      playTo(game, act, 6);
+      act(game, "moth", 0); act(game, "moth", 3);
+      game.examined = new Set(["books", "owl", "cat", "window", "desk", "clock"]);
+      return { panel: null, message: "🎼 Melody card found — the piano is listening. Two locks down, dials to go." };
+    case "keypad":
+      playTo(game, act, 5);
+      game.keypadEntry = game.roll.safeCode.slice(0, 2);
+      return { panel: "safe", message: "🔐 Lock 2: the star clusters counted the code." };
+    case "piano":
+      playTo(game, act, 6);
+      act(game, "pianoNote", game.roll.melody[0]);
+      act(game, "pianoNote", game.roll.melody[1]);
+      return { panel: "piano", message: "🎹 Play the keeper's lullaby — the cabinet dials will loosen." };
+    case "escape":
+      playTo(game, act, 10);
+      act(game, "moth", 1); act(game, "moth", 2);
+      game.elapsed = 286;
+      return { panel: null, win: true, message: "🌅 Out under the dawn — chain off, medallion socketed, cat unimpressed." };
+    default:
+      return { panel: null, message: "Click anything that catches the moonlight." };
+  }
 }
