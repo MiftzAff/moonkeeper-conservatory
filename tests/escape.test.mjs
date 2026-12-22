@@ -1,114 +1,112 @@
-// escape.test.mjs — the full chain across seeds, clue/solution agreement,
-// Night II, journal, wrong-input paths, and hint gating.
-import test from "node:test";
+// escape.test.mjs — the full chain across seeds and all four nights,
+// clue/solution agreement, hint gating, mistakes, moths and grading.
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  ACTIONS, DIAL_SYMBOLS, EXAMINE, bookText, clusterText, hintFor, hintReady,
-  makeSolution, newGame, noteText, objective, roman, useHint,
-} from "../game/js/puzzles.js";
-import { hotspotAt } from "../game/js/room.js";
+import { newGame, act, hintFor, rollNight, gradeFor, achievementsFor, NIGHTS, toRoman } from "../game/js/puzzles.js";
 
-function solveChain(s) {
-  const sol = s.solution;
-  assert.equal(ACTIONS.openDrawer(s).ok, false);          // locked first
-  assert.ok(ACTIONS.liftRug(s).ok && s.inventory.includes("brassKey"));
-  assert.ok(ACTIONS.openDrawer(s).ok && s.inventory.includes("crank"));
-  assert.equal(ACTIONS.setClock(s, sol.clockTime.hour, sol.clockTime.minute).ok, false); // wind first
-  assert.ok(ACTIONS.windClock(s).ok);
-  const wrongMinute = (sol.clockTime.minute + 5) % 60;
-  assert.equal(ACTIONS.setClock(s, sol.clockTime.hour, wrongMinute).ok, false);
-  assert.ok(ACTIONS.setClock(s, sol.clockTime.hour, sol.clockTime.minute).ok
-    && s.inventory.includes("moonLens"));
-  assert.ok(ACTIONS.useTelescope(s).ok && s.starsRead);
-  assert.equal(ACTIONS.trySafe(s, "0".repeat(sol.safeCode.length)).ok, false);
-  assert.ok(ACTIONS.trySafe(s, sol.safeCode).ok && s.inventory.includes("silverKey"));
-  assert.equal(ACTIONS.tryCabinet(s).ok, false);          // dials start wrong
-  s.dials = [...sol.dialAnswer];
-  assert.ok(ACTIONS.tryCabinet(s).ok && s.inventory.includes("starMedallion"));
-  assert.equal(ACTIONS.unlockDoor(s).ok, false);          // socket first
-  assert.ok(ACTIONS.socketMedallion(s).ok);
-  const r = ACTIONS.unlockDoor(s);
-  assert.ok(r.ok && r.escaped && s.escaped && s.score > 900);
-  assert.match(objective(s), /Out/);
-  return s;
+function playFullChain(game) {
+  const r = game.roll;
+  assert.equal(act(game, "rug").ok, true);
+  assert.equal(act(game, "drawer").ok, true);
+  assert.equal(act(game, "windClock").ok, true);
+  assert.equal(act(game, "setClock", { hour: r.clockHour, minute: r.clockMinute }).ok, true);
+  assert.equal(act(game, "telescope").ok, true);
+  assert.equal(act(game, "keypad", r.safeCode).ok, true);
+  for (const n of r.melody) assert.equal(act(game, "pianoNote", n).ok, true, `note ${n}`);
+  assert.equal(act(game, "dials", [...r.bookOrder]).ok, true);
+  assert.equal(act(game, "socket").ok, true);
+  assert.equal(act(game, "doorKey").ok, true);
 }
 
-test("win path on the screenshot seed: rug -> drawer -> clock -> telescope -> safe -> cabinet -> door", () => {
-  const s = newGame({ seed: 777001 }); s.started = true;
-  assert.equal(s.solution.safeCode, "457");
-  assert.deepEqual(s.solution.dialAnswer, [2, 0, 1]);     // ★ ☾ ♆
-  solveChain(s);
+test("full chain escapes on every night, many seeds", () => {
+  for (const night of NIGHTS)
+    for (const seed of [1, 42, 777001, 123456, 999999]) {
+      const g = newGame(seed, night.id);
+      playFullChain(g);
+      assert.equal(g.flags.escaped, true);
+      assert.equal(g.step, 8);
+      assert.equal(g.inventory.length, 7);
+    }
 });
 
-test("every seed is solvable and its clues agree with its locks", () => {
-  for (const seed of [1, 42, 123456, 777001, 900001, 20261221, 555555, 314159]) {
-    for (const night of [1, 2]) {
-      const s = newGame({ seed, night }); s.started = true;
-      const sol = s.solution;
-      // note clue names the clock solution in roman numerals
-      assert.ok(noteText(sol).includes(`${roman(sol.clockTime.hour)}:${roman(sol.clockTime.minute)}`));
-      // cluster clue spells the safe code, digit for digit
-      assert.equal(clusterText(sol).replaceAll(" · ", ""), sol.safeCode);
-      assert.equal(sol.clusters.length, night === 2 ? 4 : 3);
-      assert.equal(new Set(sol.clusters).size, sol.clusters.length);
-      // book clue lists the dial answer in order, symbols distinct
-      sol.dialAnswer.forEach((d, i) =>
-        assert.ok(bookText(sol).includes(`${i + 1} · ${DIAL_SYMBOLS[d]}`)));
-      assert.equal(new Set(sol.dialAnswer).size, 3);
-      // dials never start already solved
-      assert.ok(!s.dials.every((d, i) => d === sol.dialAnswer[i]));
-      solveChain(s);
-    }
+test("clues always agree with locks", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = rollNight(seed, (seed % 4) + 1);
+    assert.equal(r.safeCode, r.clusters.join(""));
+    assert.equal(r.clusters.length, r.night.clusters);
+    assert.equal(r.melody.length, r.night.melody);
+    assert.equal(new Set(r.bookOrder).size, 3);
+    assert.ok(r.clockHour >= 1 && r.clockHour <= 12);
+    assert.ok([0, 15, 30, 45].includes(r.clockMinute));
+    assert.ok(r.clockRoman.startsWith(toRoman(r.clockHour)));
+    for (let i = 1; i < r.melody.length; i++) assert.notEqual(r.melody[i], r.melody[i - 1]);
   }
 });
 
-test("same seed, same night; different seeds re-roll the answers", () => {
-  assert.deepEqual(makeSolution(777001, 1), makeSolution(777001, 1));
-  const codes = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => makeSolution(seed, 1).safeCode));
-  assert.ok(codes.size > 4, "answers should vary across seeds");
-  const n2 = makeSolution(777001, 2);
-  assert.equal(n2.safeCode.length, 4);
-  assert.equal(n2.timeLimit, 420);
+test("same seed rolls the same night; different seeds differ", () => {
+  assert.deepEqual(rollNight(777001, 2), rollNight(777001, 2));
+  assert.notDeepEqual(rollNight(1, 1).safeCode + rollNight(1, 1).melody,
+                      rollNight(2, 1).safeCode + rollNight(2, 1).melody);
 });
 
-test("journal logs clues and examine flavor, once each", () => {
-  const s = newGame({ seed: 777001 }); s.started = true;
-  EXAMINE.teapot(s); EXAMINE.teapot(s); EXAMINE.owl(s); EXAMINE.books(s);
-  ACTIONS.liftRug(s); ACTIONS.openDrawer(s);
-  const ids = s.journal.map((j) => j.id);
-  assert.deepEqual(ids, ["teapot", "owl", "books", "rug", "note"]);
-  assert.match(s.journal.find((j) => j.id === "note").text, /X:LV/);
-  assert.match(s.journal.find((j) => j.id === "books").text, /★/);
+test("locks refuse out of order, without dead ends", () => {
+  const g = newGame(42, 1);
+  assert.equal(act(g, "drawer").ok, false);            // no brass key yet
+  assert.equal(act(g, "keypad", "000").ok, false);     // guessing punished
+  assert.equal(act(g, "dials", [0, 1, 2]).ok, false); // dials stiff pre-piano
+  assert.equal(act(g, "doorKey").ok, false);           // socket empty
+  playFullChain(g);                                    // still escapable after mistakes
+  assert.equal(g.flags.escaped, true);
+  assert.ok(g.mistakes >= 1); // the keypad guess; soft refusals cost nothing
 });
 
-test("no dead ends: every lock refuses politely before its key exists", () => {
-  const s = newGame({ seed: 42 }); s.started = true;
-  for (const fn of [() => ACTIONS.windClock(s), () => ACTIONS.useTelescope(s),
-                    () => ACTIONS.socketMedallion(s), () => ACTIONS.unlockDoor(s)])
-    assert.equal(fn().ok, false);
-  assert.equal(s.escaped, false);
+test("wrong piano note restarts the melody, right notes advance", () => {
+  const g = newGame(777001, 2);
+  const r = g.roll;
+  act(g, "rug"); act(g, "drawer"); act(g, "windClock");
+  act(g, "setClock", { hour: r.clockHour, minute: r.clockMinute });
+  act(g, "telescope"); act(g, "keypad", r.safeCode);
+  assert.equal(act(g, "pianoNote", r.melody[0]).ok, true);
+  const wrong = ["C", "D", "E", "G", "A", "C′"].find((n) => n !== r.melody[1]);
+  assert.equal(act(g, "pianoNote", wrong).ok, false);
+  assert.equal(g.pianoProgress, 0);
+  for (const n of r.melody) act(g, "pianoNote", n);
+  assert.equal(g.flags.pianoDone, true);
 });
 
-test("hint only once the room has stalled, and it names this night's answer", () => {
-  const s = newGame({ seed: 777001 }); s.started = true;
-  assert.equal(hintReady(s), false);
-  assert.equal(useHint(s).ok, false);
-  s.sinceProgress = 30;
-  assert.equal(hintReady(s), true);
-  assert.match(useHint(s).message, /rug/i);
-  s.rugLifted = true; s.drawerOpen = true; s.sinceProgress = 30;
-  assert.match(hintFor(s), /10:55/);
+test("journal logs every clue; hints unlock only once stalled, in tiers", () => {
+  const g = newGame(9, 1);
+  assert.equal(hintFor(g).locked, true);
+  g.elapsed = 100; // stalled 100s with no progress
+  const h1 = hintFor(g); assert.equal(h1.tier, 1);
+  g.elapsed = 200;
+  const h2 = hintFor(g); assert.equal(h2.tier, 2);
+  g.elapsed = 300;
+  const h3 = hintFor(g); assert.equal(h3.tier, 3);
+  assert.match(h3.text, /rug/i);
+  playFullChain(g);
+  assert.ok(g.journal.length >= 6);
+  assert.ok(g.journal.some((j) => /clusters/i.test(j.title)));
+  assert.ok(g.journal.some((j) => /melody/i.test(j.title)));
 });
 
-test("hotspots cover the three locks, clue, props and door", () => {
-  assert.equal(hotspotAt(566, 490).id, "safe");
-  assert.equal(hotspotAt(801, 440).id, "cabinet");
-  assert.equal(hotspotAt(1150, 300).id, "door");
-  assert.equal(hotspotAt(516, 150).id, "chart");
-  assert.equal(hotspotAt(640, 646).id, "rug");
-  assert.equal(hotspotAt(300, 450).id, "teapot");
-  assert.equal(hotspotAt(392, 440).id, "candle");
-  assert.equal(hotspotAt(972, 100).id, "owl");
-  assert.equal(hotspotAt(176, 452).id, "letter");
-  assert.equal(hotspotAt(52, 580).id, "plants");
+test("moths, score, grade and achievements", () => {
+  const g = newGame(777001, 2);
+  for (let i = 0; i < 5; i++) assert.equal(act(g, "moth", i).ok, true);
+  assert.equal(act(g, "moth", 0).ok, false); // already found: soft, no double count
+  assert.equal(g.moths.size, 5);
+  playFullChain(g);
+  g.elapsed = 240;
+  const { total, grade } = gradeFor(g);
+  assert.ok(total > 2000, `total ${total}`);
+  assert.ok(["S", "A"].includes(grade), grade);
+  const ach = achievementsFor(g);
+  assert.ok(ach.some((a) => /Moth keeper/.test(a)));
+  assert.ok(ach.some((a) => /Moonwalker/.test(a)));
+});
+
+test("nights rise in difficulty", () => {
+  assert.ok(NIGHTS[3].minutes < NIGHTS[0].minutes);
+  assert.ok(NIGHTS[3].melody > NIGHTS[0].melody);
+  assert.ok(NIGHTS[2].clusters > NIGHTS[0].clusters);
 });
