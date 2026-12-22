@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Moonkeeper's Conservatory — an escape room</title>
+<title>The Moonkeeper's Conservatory IV — an escape room</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌙%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="./styles.css">
 </head>
@@ -11,38 +11,43 @@
 <main id="stage">
   <header id="hud">
     <div id="title-block">
-      <h1>The Moonkeeper's Conservatory</h1>
-      <p id="objective">Find a way out before moonset.</p>
+      <h1>🌙 The Moonkeeper's Conservatory <span class="iv">IV</span></h1>
+      <p id="objective">One room · three locks · a chained door. Escape before moonset.</p>
     </div>
     <div id="meters">
-      <span id="night" title="This night's re-rolled answers">Night I</span>
+      <span id="night" title="Seeded night — every answer re-rolls">Night I</span>
+      <span id="locks" title="Locks opened">🔒 drawer · 🔒 safe · 🔒 dials · ⛓️ door</span>
       <span id="timer" title="Time to moonset">🌙 10:00</span>
       <span id="score" title="Score">★ 0</span>
       <button id="journal-btn" title="Clue journal (J)">✦ Journal</button>
-      <button id="hint-btn" disabled>Hint</button>
-      <button id="mute-btn">Sound on</button>
-      <button id="restart-btn">Restart</button>
+      <button id="hint-btn" title="Tiered hint, once stalled (H)">Hint</button>
+      <button id="mute-btn" title="Sound (M)">Sound on</button>
+      <button id="restart-btn" title="Restart (R)">Restart</button>
     </div>
+    <div id="chain" aria-label="Clue chain progress"></div>
   </header>
   <section id="room-wrap">
-    <canvas id="room" width="1280" height="720" aria-label="One locked conservatory room: desk, clock, telescope, safe, cabinet and a chained door. Click objects to examine them."></canvas>
+    <canvas id="room" width="1280" height="720"
+      aria-label="One locked conservatory room in a single frame: bookshelf with three gilt spines, desk with a locked drawer, grandfather clock, moon window with a constellation, telescope, dial cabinet, keypad safe, piano, and a chained door with a star socket. Click objects to examine them."></canvas>
     <div id="toast" role="status" aria-live="polite"></div>
     <aside id="panel" hidden></aside>
     <div id="overlay">
       <div id="overlay-card">
         <p class="eyebrow">ONE ROOM · THREE LOCKS · ONE MOON · EVERY NIGHT RE-ROLLED</p>
-        <h2>The Moonkeeper's<br>Conservatory</h2>
+        <h2>The Moonkeeper's<br>Conservatory <span class="iv">IV</span></h2>
         <p>The keeper locked the glasshouse at dusk and hid every key in plain sight.
-           Chain the clues — rug, drawer, clock, telescope, safe, cabinet — and open
-           the chained door before the moon sets. The clock's time, the star code and
-           the dial order change every night; escape once to unlock Night II.</p>
-        <p class="how">Click objects to examine · <b>J</b> clue journal · number keys pick inventory · <b>H</b> hint · <b>R</b> restart</p>
+           Chain the clues — rug, drawer, clock, telescope, safe, piano, cabinet —
+           and open the chained door before the moon sets. The clock's time, the star
+           code, the melody and the dial order change every night; escape to unlock
+           Nights II, III and the Eclipse. Five moon moths hide for the thorough.</p>
+        <div id="night-picker"></div>
+        <p class="how">Click objects to examine · <b>J</b> journal · <b>1–7</b> inventory · <b>H</b> hint · <b>R</b> restart · <b>Esc</b> close</p>
         <button id="start-btn">Step inside</button>
       </div>
     </div>
   </section>
   <footer id="inventory-bar">
-    <span id="inventory-label">INVENTORY</span>
+    <span id="inventory-label">🎒 INVENTORY</span>
     <div id="inventory"></div>
     <p id="message">Click anything that catches the moonlight.</p>
   </footer>
