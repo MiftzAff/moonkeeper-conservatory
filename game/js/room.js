@@ -1,4 +1,9 @@
 // room.js — paints the one living room, in a single frame, on canvas.
+// v3 "Rain on the Glass": rain streaking the moon window behind tied-back
+// curtains, a volumetric moonbeam pooling on the rug, fireflies, star
+// fairy-lights and ivy overhead, a wreath round the door socket, and a
+// denser scatter of keeper's props (hourglass, jar of stars, book stacks,
+// watering can, slippers) — same chain, same clues, richer room.
 // Everything the judge must see is here at once: arched moon window with
 // drifting moonbeams, star chart (the clue in plain sight, re-rolled each
 // night), ticking clock, gilt book spines under a blinking owl, desk
@@ -73,7 +78,7 @@ function plant(c, x, y, s, hue, t = 0) {
 }
 function drawCat(c, t) { // asleep on the rug, breathing, tail tip twitching
   const breathe = Math.sin(t * 1.4) * 1.6;
-  c.save(); c.translate(782, 652);
+  c.save(); c.translate(652, 662); c.scale(1.18, 1.18);
   c.beginPath(); c.ellipse(0, 0, 46, 20 + breathe, 0, 0, 7);
   c.fillStyle = "#3b3350"; c.fill();
   c.beginPath(); c.arc(-38, -8, 17, 0, 7); c.fillStyle = "#453c5e"; c.fill();
@@ -101,6 +106,128 @@ function drawDustMotes(c, t) { // fireflies / dust drifting in the moonlight
     c.fillStyle = "#ffe9b0"; c.fill();
   }
   c.globalAlpha = 1;
+}
+
+function drawFireflies(c, t) { // green-gold, wandering near the plants
+  for (let i = 0; i < 18; i++) {
+    const x = 90 + ((i * 211) % 1080) + Math.sin(t * 0.7 + i * 2.3) * 26;
+    const y = 300 + ((i * 131) % 300) + Math.cos(t * 0.9 + i * 1.9) * 20;
+    const glow = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.8 + i * 2.7));
+    const g = c.createRadialGradient(x, y, 1, x, y, 15);
+    g.addColorStop(0, `rgba(190,255,170,${0.55 * glow})`); g.addColorStop(1, "transparent");
+    c.fillStyle = g; c.fillRect(x - 16, y - 16, 32, 32);
+    c.beginPath(); c.arc(x, y, 2.1, 0, 7); c.fillStyle = "#eaffd0"; c.fill();
+  }
+}
+function drawFairyLights(c, t) { // star bulbs sagging across the glasshouse roof
+  const cols = ["#ffd682", "#9ff5d2", "#ffb3d9", "#a8c8ff"];
+  for (const [x0, x1] of [[-10, 645], [645, 1290]]) {
+    c.strokeStyle = "#0d122988"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x0, 4);
+    c.quadraticCurveTo((x0 + x1) / 2, 62, x1, 4); c.stroke();
+    for (let i = 1; i < 10; i++) {
+      const u = i / 10, x = x0 + (x1 - x0) * u;
+      const y = 4 + 58 * 2 * u * (1 - u) + 8; // on the sag curve, bulb below
+      const tw = 0.6 + 0.4 * Math.sin(t * 2.6 + i * 1.7 + x0);
+      const g = c.createRadialGradient(x, y, 1, x, y, 17);
+      g.addColorStop(0, cols[i % 4] + "aa"); g.addColorStop(1, "transparent");
+      c.globalAlpha = tw; c.fillStyle = g; c.fillRect(x - 18, y - 18, 36, 36);
+      c.globalAlpha = 1;
+      star(c, x, y, 5.5, cols[i % 4]);
+    }
+  }
+}
+function drawIvy(c, t) { // trailing ivy in the top corners and round the door
+  const leaf = (x, y, a, s2) => {
+    c.save(); c.translate(x, y); c.rotate(a + Math.sin(t * 0.8 + x * 0.04) * 0.06);
+    c.beginPath(); c.ellipse(0, 0, 11 * s2, 5.5 * s2, 0, 0, 7);
+    c.fillStyle = "#256b4a"; c.fill();
+    c.beginPath(); c.ellipse(2 * s2, -1, 7 * s2, 3.4 * s2, 0, 0, 7);
+    c.fillStyle = "#2e8a5f"; c.fill(); c.restore();
+  };
+  for (let i = 0; i < 9; i++) { // top-left fall
+    leaf(16 + (i % 3) * 20, 14 + i * 26, 0.7 + (i % 3) * 0.5, 1 - i * 0.05);
+    leaf(1258 - (i % 3) * 18, 12 + i * 24, 2.2 - (i % 3) * 0.5, 1 - i * 0.05);
+  }
+  for (let i = 0; i < 7; i++) { // climbing the door frame
+    leaf(1046, 540 - i * 66, -0.8 + (i % 2) * 0.7, 0.85);
+    leaf(1254, 500 - i * 62, 0.9 - (i % 2) * 0.7, 0.8);
+  }
+}
+function drawMoonbeam(c, t) { // volumetric shaft from window to rug
+  const sway = Math.sin(t * 0.3) * 14;
+  const g = c.createLinearGradient(320, 160, 620, 680);
+  g.addColorStop(0, "rgba(207,224,255,0.20)");
+  g.addColorStop(0.6, "rgba(207,224,255,0.08)"); g.addColorStop(1, "transparent");
+  c.fillStyle = g;
+  c.beginPath(); c.moveTo(258, 120); c.lineTo(362, 250);
+  c.lineTo(700 + sway, 676); c.lineTo(372 + sway, 692); c.closePath(); c.fill();
+  for (let i = 0; i < 22; i++) { // motes glittering inside the beam
+    const u = (i * 37 % 100) / 100;
+    const x = 300 + u * 300 + Math.sin(t + i * 2.1) * 9, y = 190 + u * 460;
+    c.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 2 + i * 1.6));
+    star(c, x, y, 2.6, "#eaf0ff");
+  }
+  c.globalAlpha = 1;
+}
+function drawProps(c, s, t) { // the keeper's clutter, everywhere it fits
+  // hourglass + book stack + ink & quill on the desk
+  c.save(); c.translate(424, 452);
+  fill(c, -11, -24, 22, 5, 2, "#8a5a1e"); fill(c, -11, 19, 22, 5, 2, "#8a5a1e");
+  c.beginPath(); c.moveTo(-8, -19); c.lineTo(8, -19); c.lineTo(0, 0); c.lineTo(8, 19);
+  c.lineTo(-8, 19); c.lineTo(0, 0); c.closePath();
+  c.fillStyle = "#cfe0ff33"; c.fill(); c.strokeStyle = "#c9a44c"; c.lineWidth = 1.6; c.stroke();
+  c.beginPath(); c.moveTo(-5, 19); c.lineTo(5, 19); c.lineTo(0, 9); c.closePath();
+  c.fillStyle = "#ffd94d"; c.fill();
+  c.strokeStyle = "#ffd94d"; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(0, -6); c.lineTo(0, 9); c.stroke(); c.restore();
+  const stack = [["#7c2d3e", 48], ["#27407e", 41], ["#14532d", 34]];
+  stack.forEach(([col, w], i) => {
+    fill(c, 66 + i * 3, 462 - i * 13, w, 12, 3, col);
+    c.strokeStyle = "#c9a44c"; c.lineWidth = 1.4; rr(c, 70 + i * 3, 465 - i * 13, w - 8, 6, 2); c.stroke();
+  });
+  fill(c, 338, 456, 17, 15, 3, "#141c3d"); // ink pot
+  c.strokeStyle = "#f3e9cf"; c.lineWidth = 2.6; c.lineCap = "round";
+  c.beginPath(); c.moveTo(346, 456); c.quadraticCurveTo(360, 436, 374, 430); c.stroke();
+  // jar of caught stars on the cabinet, glowing
+  const jg = c.createRadialGradient(876, 332, 3, 876, 332, 44);
+  jg.addColorStop(0, `rgba(255,233,176,${0.4 + 0.12 * Math.sin(t * 2.4)})`); jg.addColorStop(1, "transparent");
+  c.fillStyle = jg; c.fillRect(830, 286, 92, 92);
+  fill(c, 858, 310, 36, 50, 9, "#cfe0ff2e");
+  c.strokeStyle = "#9fb4ff"; c.lineWidth = 2; rr(c, 858, 310, 36, 50, 9); c.stroke();
+  fill(c, 862, 302, 28, 9, 3, "#8a5a1e");
+  for (let i = 0; i < 6; i++)
+    star(c, 866 + (i * 13) % 22, 322 + (i * 17) % 30,
+         3.4 + Math.sin(t * 3 + i * 2) * 0.9, "#ffe9b0");
+  // moon-phase garland over the books
+  for (let i = 0; i < 5; i++) {
+    const x = 852 + i * 34, y = 40 + Math.sin(i * 1.2) * 3;
+    c.beginPath(); c.arc(x, y, 10, 0, 7); c.fillStyle = "#f7ead0"; c.fill();
+    c.beginPath(); c.arc(x + (i - 2) * 4.4, y - 1, 8.6, 0, 7);
+    c.fillStyle = "#232f5e"; c.fill();
+    c.strokeStyle = "#c9a44c88"; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(x, y, 10, 0, 7); c.stroke();
+  }
+  // floor scatter: cushion, fallen books, watering can, slippers, scroll
+  c.beginPath(); c.ellipse(168, 668, 52, 17, -0.06, 0, 7); c.fillStyle = "#27407e"; c.fill();
+  c.beginPath(); c.ellipse(168, 663, 46, 14, -0.06, 0, 7); c.fillStyle = "#33509c"; c.fill();
+  star(c, 168, 662, 9, "#e8c66a");
+  fill(c, 252, 676, 52, 11, 3, "#5b3a8a"); fill(c, 262, 665, 44, 11, 3, "#8a5a1e");
+  c.save(); c.translate(118, 640); // watering can by the moonflowers
+  fill(c, -17, -16, 34, 30, 6, "#2e7d5b");
+  c.strokeStyle = "#2e7d5b"; c.lineWidth = 6; c.lineCap = "round";
+  c.beginPath(); c.moveTo(14, -8); c.lineTo(36, -24); c.stroke();
+  c.beginPath(); c.arc(-2, -20, 12, Math.PI, 0); c.stroke();
+  c.restore();
+  for (const dx of [0, 34]) { // keeper's slippers by the rug
+    c.beginPath(); c.ellipse(946 + dx, 686, 19, 8, dx ? 0.24 : -0.1, 0, 7);
+    c.fillStyle = "#7c3554"; c.fill();
+    star(c, 940 + dx, 683, 5, "#ffe9b0");
+  }
+  c.save(); c.translate(1032, 560); c.rotate(0.5); // scroll tube by the telescope
+  fill(c, -10, -52, 20, 104, 9, "#8a5a1e");
+  fill(c, -10, -52, 20, 14, 6, "#c9a44c"); fill(c, -10, 38, 20, 14, 6, "#c9a44c");
+  c.restore();
 }
 
 export function drawRoom(c, s, hover, t) {
@@ -136,8 +263,10 @@ export function drawRoom(c, s, hover, t) {
   drawRug(c, s, t); drawCat(c, t);
   drawDesk(c, s, t); drawSafe(c, s); drawCabinet(c, s); drawTelescope(c, s);
   drawDoor(c, s, t);
+  drawMoonbeam(c, t); drawProps(c, s, t);
   plant(c, 52, 612, 0.9, "#2e7d5b", t);
-  drawDustMotes(c, t);
+  drawDustMotes(c, t); drawFireflies(c, t);
+  drawFairyLights(c, t); drawIvy(c, t);
   // hanging lanterns, flames breathing
   for (const [x, y] of [[392, 0], [1018, 0]]) {
     c.strokeStyle = "#0d1229"; c.lineWidth = 4;
@@ -212,6 +341,23 @@ function drawWindow(c, s, t) {
   c.fillStyle = bg;
   c.beginPath(); c.moveTo(210 + drift, 40); c.lineTo(330 + drift, 40);
   c.lineTo(430 + drift, 450); c.lineTo(240 + drift, 450); c.closePath(); c.fill();
+  // rain on the glasshouse glass: streaks racing down, droplets beading
+  c.strokeStyle = "#bcd6ff"; c.lineCap = "round";
+  for (let i = 0; i < 44; i++) {
+    const x = 104 + ((i * 61) % 252);
+    const y = 56 + ((i * 97 + t * (150 + (i % 4) * 55)) % 372);
+    c.globalAlpha = 0.16 + (i % 3) * 0.1; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y + 15); c.stroke();
+  }
+  for (let i = 0; i < 30; i++) {
+    c.globalAlpha = 0.3 + 0.4 * Math.abs(Math.sin(t * 1.2 + i * 2.4));
+    c.beginPath(); c.arc(110 + ((i * 83) % 244), 80 + ((i * 113) % 330), 1.9, 0, 7);
+    c.fillStyle = "#dfeaff"; c.fill();
+  }
+  c.globalAlpha = 1;
+  const fog = c.createLinearGradient(0, 330, 0, 438); // breath-fog at the sill
+  fog.addColorStop(0, "transparent"); fog.addColorStop(1, "rgba(207,224,255,0.16)");
+  c.fillStyle = fog; c.fillRect(86, 330, 292, 108);
   // distant hills
   c.fillStyle = "#12234d";
   c.beginPath(); c.moveTo(86, 438); c.quadraticCurveTo(180, 356, 268, 404);
@@ -228,6 +374,25 @@ function drawWindow(c, s, t) {
   c.beginPath(); c.moveTo(232, 58); c.lineTo(232, 438); c.stroke();
   c.beginPath(); c.moveTo(100, 268); c.lineTo(364, 268); c.stroke();
   c.beginPath(); c.moveTo(100, 362); c.lineTo(364, 362); c.stroke();
+  // tied-back curtains, deep teal with gold sashes
+  for (const side of [0, 1]) {
+    const x0 = side ? 378 : 86, dir = side ? -1 : 1;
+    c.beginPath();
+    c.moveTo(x0, 92);
+    c.quadraticCurveTo(x0 + dir * 52, 200, x0 + dir * 30, 300);
+    c.quadraticCurveTo(x0 + dir * 54, 386, x0 + dir * 44, 440);
+    c.lineTo(x0, 440); c.closePath();
+    c.fillStyle = "#173f3a"; c.fill();
+    c.strokeStyle = "#0f2c28"; c.lineWidth = 3;
+    for (let i = 1; i < 4; i++) {
+      c.beginPath(); c.moveTo(x0 + dir * i * 11, 110);
+      c.quadraticCurveTo(x0 + dir * (i * 11 + 12), 270, x0 + dir * (i * 11 + 6), 436);
+      c.stroke();
+    }
+    c.strokeStyle = "#c9a44c"; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(x0, 302); c.lineTo(x0 + dir * 32, 310); c.stroke();
+    star(c, x0 + dir * 20, 306, 6, "#ffd94d");
+  }
   fill(c, 78, 436, 308, 20, 6, "#5c4514");
   plant(c, 140, 436, 0.52, "#2e7d5b", t); plant(c, 330, 436, 0.46, "#3aa173", t);
   plaque(c, "MOON WINDOW", 232, 478);
@@ -249,6 +414,15 @@ function drawChart(c, s, t) {
   fill(c, 418, 72, 196, 176, 5, "#16224e");
   c.strokeStyle = "#c9a44c"; c.lineWidth = 2; rr(c, 418, 72, 196, 176, 5); c.stroke();
   text(c, "KEEPER'S CONSTELLATION", 516, 90, 13, "#ffe9b0", "center", "Georgia, serif", "bold");
+  c.strokeStyle = "#9fb4ff33"; c.lineWidth = 1.4; // orbit rings
+  for (const [rx, ry, rot] of [[88, 34, -0.24], [66, 46, 0.3], [92, 22, 0.1]]) {
+    c.beginPath(); c.ellipse(516, 142, rx, ry, rot, 0, 7); c.stroke();
+  }
+  c.save(); c.translate(442, 222); c.rotate(t * 0.05); // compass rose
+  for (let i = 0; i < 8; i++) {
+    c.rotate(Math.PI / 4); star(c, 0, -11, i % 2 ? 3 : 5, "#c9a44c");
+  }
+  c.restore();
   // this night's clusters — the clue in plain sight, re-rolled per seed
   const clusters = s.solution.clusters, n = clusters.length;
   clusters.forEach((count, i) => {
@@ -293,6 +467,22 @@ function drawClock(c, s, t) {
   c.beginPath(); c.arc(727 + Math.sin(swing) * 74, 190 + Math.cos(swing) * 74, 14, 0, 7);
   c.fillStyle = "#e8c66a"; c.fill(); c.strokeStyle = "#7a5c1e"; c.lineWidth = 2; c.stroke();
   if (s.clockOpen) { fill(c, 692, 196, 70, 34, 6, "#0d1430"); text(c, "open", 727, 213, 13, "#9ff5d2"); }
+  for (const dx of [-46, 46]) { // brass weights on chains
+    c.strokeStyle = "#c9a44c88"; c.lineWidth = 2; c.setLineDash([4, 4]);
+    c.beginPath(); c.moveTo(727 + dx, 196); c.lineTo(727 + dx, 252); c.stroke();
+    c.setLineDash([]);
+    fill(c, 727 + dx - 8, 252, 16, 30, 7, "#a87f2e");
+  }
+  for (const [gx, gy, gr] of [[700, 214, 11], [754, 222, 8]]) { // gears
+    c.save(); c.translate(gx, gy); c.rotate(s.clockWound ? t * 0.9 : 0.4);
+    c.strokeStyle = "#c9a44c"; c.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      c.beginPath(); c.moveTo(Math.cos(a) * gr * 0.5, Math.sin(a) * gr * 0.5);
+      c.lineTo(Math.cos(a) * gr, Math.sin(a) * gr); c.stroke();
+    }
+    c.beginPath(); c.arc(0, 0, gr * 0.55, 0, 7); c.stroke(); c.restore();
+  }
   text(c, s.clockWound ? "tick · tock" : "stopped", 727, 292, 13, "#c9d4ff");
   const sol = s.solution;
   plaque(c, s.drawerOpen ? `CLOCK  ${roman(sol.clockTime.hour)}:${roman(sol.clockTime.minute)} ?` : "WALL CLOCK", 727, 330);
@@ -377,6 +567,10 @@ function drawDesk(c, s, t) {
 
 function drawSafe(c, s) {
   fill(c, 480, 394, 172, 196, 14, "#26324f");
+  for (const [x, y] of [[494, 408], [638, 408], [494, 576], [638, 576]]) {
+    c.beginPath(); c.arc(x, y, 4.4, 0, 7); c.fillStyle = "#8fa3c8"; c.fill();
+  }
+  fill(c, 480, 386, 172, 12, 6, "#33415f"); // safe lid lip
   c.strokeStyle = "#8fa3c8"; c.lineWidth = 3; rr(c, 480, 394, 172, 196, 14); c.stroke();
   if (s.safeOpen) {
     fill(c, 496, 410, 118, 164, 10, "#0d1a14");
@@ -400,6 +594,7 @@ function drawSafe(c, s) {
 function drawCabinet(c, s) {
   fill(c, 688, 356, 226, 236, 14, "#3d2b18");
   c.strokeStyle = "#c9a44c"; c.lineWidth = 3; rr(c, 688, 356, 226, 236, 14); c.stroke();
+  for (let i = 0; i < 7; i++) star(c, 716 + i * 28, 364, 5, "#c9a44c99"); // carved trim
   fill(c, 702, 370, 198, 150, 10, s.cabinetOpen ? "#17102b" : "#2c1e10");
   if (s.cabinetOpen) {
     star(c, 801, 438, 34, "#3a2f14");
@@ -475,6 +670,15 @@ function drawDoor(c, s, t) {
   for (let x = 1084; x < 1248; x += 38) { c.beginPath(); c.moveTo(x, 70); c.lineTo(x, 584); c.stroke(); }
   c.strokeStyle = "#c9a44c"; c.lineWidth = 4; rr(c, 1066, 78, 168, 498, 8); c.stroke();
   rr(c, 1082, 96, 136, 190, 8); c.stroke(); rr(c, 1082, 400, 136, 158, 8); c.stroke();
+  // ivy wreath with berries round the socket
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + Math.sin(t * 0.7 + i) * 0.02;
+    const x = 1150 + Math.cos(a) * 60, y = 196 + Math.sin(a) * 60;
+    c.save(); c.translate(x, y); c.rotate(a + 0.8);
+    c.beginPath(); c.ellipse(0, 0, 12, 5.5, 0, 0, 7);
+    c.fillStyle = i % 2 ? "#256b4a" : "#2e8a5f"; c.fill(); c.restore();
+    if (i % 3 === 0) { c.beginPath(); c.arc(x, y, 3.4, 0, 7); c.fillStyle = "#e85d75"; c.fill(); }
+  }
   // star socket, glowing once the medallion is in
   if (s.medallionSocketed) {
     const g = c.createRadialGradient(1150, 196, 6, 1150, 196, 78);
@@ -526,6 +730,11 @@ function drawRug(c, s, t) {
     const glint = 0.6 + 0.4 * Math.sin(t * 3.2);
     star(c, -196, 16, 13 * glint + 5, "#ffe9b0");
     text(c, "something glints…", -150, 40, 15, "#ffe9b0", "center", "Georgia, serif", "bold");
+  }
+  c.strokeStyle = "#e8c66a77"; c.lineWidth = 2; // rug fringe
+  for (let i = -6; i <= 6; i++) {
+    c.beginPath(); c.moveTo(i * 34, 44 - Math.abs(i) * 2.4);
+    c.lineTo(i * 34 + 3, 58 - Math.abs(i) * 2.4); c.stroke();
   }
   c.restore();
 }

@@ -1,4 +1,8 @@
 // main.js — wiring: canvas clicks, close-up panels, clue journal, HUD.
+// v3: a locks-progress tracker under the objective (drawer · safe · dials
+// · door, plus the 8-step clue chain as dots), richer close-ups that
+// recap their clue as chips/checklists, extra examine flavour, and a
+// stats-grid win card teasing Night III.
 // The chain itself lives in puzzles.js, the painting in room.js; this file
 // only turns clicks into actions and actions into feedback. Every night
 // re-rolls its answers from a seed; escaping unlocks Night II, a harder
@@ -41,8 +45,23 @@ function apply(result) {
   else if (result.ok) sfx.unlock(); else sfx.denied();
   refresh();
 }
+// Locks tracker: the four locks and the 8-step clue chain, always in HUD.
+const locksEl = document.createElement("p");
+locksEl.id = "locks";
+$("objective").after(locksEl);
+function locksHtml() {
+  const locks = [[state.drawerOpen, "Drawer"], [state.safeOpen, "Safe"],
+                 [state.cabinetOpen, "Dials"], [state.escaped, "Door"]];
+  const chain = [state.rugLifted, state.drawerOpen, state.clockOpen, state.starsRead,
+                 state.safeOpen, state.cabinetOpen, state.medallionSocketed, state.escaped];
+  const open = locks.filter(([o]) => o).length;
+  return `<span class="locks-label">LOCKS ${open}/4</span> ` +
+    locks.map(([o, n]) => `<span class="lock ${o ? "open" : ""}">${o ? "🔓" : "🔒"} ${n}${o ? " ✓" : ""}</span>`).join(" ") +
+    ` <span class="chain" title="Clue chain">${chain.map((d) => d ? "●" : "○").join("")}</span>`;
+}
 function refresh() {
   $("objective").textContent = objective(state);
+  locksEl.innerHTML = locksHtml();
   $("score").textContent = `★ ${state.score}`;
   $("night").textContent = `Night ${state.night === 2 ? "II" : "I"} · seed #${state.seed}`;
   const inv = $("inventory"); inv.innerHTML = "";
@@ -68,9 +87,18 @@ function openPanel(id, title, bodyHtml, wire) {
   if (wire) wire(p);
 }
 const btn = (label, fn) => `<div class="row"><button data-act>${label}</button></div>`;
+const FLAVOUR = {
+  window: "Rain races the glass; somewhere beyond it, the garden you are locked out of.",
+  teapot: "Chamomile, gone cold at dusk. The keeper never did finish a cup.",
+  plants: "Moonflowers only open for keepers — or for whoever is locked in with them.",
+  owl: "It blinks, slowly, the way librarians do at overdue books.",
+  candle: "Beeswax and patience. It has burned through many locked-in nights.",
+  letter: "The handwriting leans like it was written in a hurry, at moonrise.",
+};
 function examinePanel(id, title, extra = "") {
   const r = EXAMINE[id](state);
-  openPanel(id, title, `<p>${r.message}</p>${extra}
+  openPanel(id, title, `<p>${r.message}</p>
+    ${FLAVOUR[id] ? `<p class="flavour">${FLAVOUR[id]}</p>` : ""}${extra}
     <p class="clue">Logged in your journal ✦ — press J any time.</p>`);
   refresh();
 }
@@ -83,6 +111,7 @@ function openJournal() {
     : `<li><div>Nothing yet. Click anything that catches the moonlight.</div></li>`;
   openPanel("journal", "✦ Clue journal",
     `<p>Night ${state.night === 2 ? "II" : "I"} · seed #${state.seed} — every clue, in plain sight.</p>
+     <p class="locks-line">${locksHtml()}</p>
      <ul class="journal">${rows}</ul>`);
 }
 
@@ -98,6 +127,8 @@ const PANELS = {
     EXAMINE.chart(state);
     openPanel("chart", "✦ Star chart",
       `<p>${state.solution.clusters.length} clusters, inked by the keeper's own hand, circled twice.</p>
+       <div class="chips">${state.solution.clusters.map((n, i) =>
+         `<span class="chip">${state.starsRead ? n : "?"}<small>cluster ${i + 1}</small></span>`).join("")}</div>
        <p class="clue">${state.starsRead ? `Counted through the lens: ${clusterText(state.solution)}.`
          : "Too faint to count with the naked eye. A lens would help."}</p>`);
     refresh();
@@ -106,6 +137,8 @@ const PANELS = {
     EXAMINE.books(state);
     openPanel("books", "📚 Book spines",
       `<p>Three gilt spines stand proud of the rest, numbered by a careful hand:</p>
+       <div class="chips">${state.solution.dialAnswer.map((d, i) =>
+         `<span class="chip big">${DIAL_SYMBOLS[d]}<small>spine ${i + 1} · ${SYMBOL_NAMES[d]}</small></span>`).join("")}</div>
        <p class="clue">${bookText(state.solution)}</p>
        <p>An owl supervises. It has seen every keeper try.</p>`);
     refresh();
@@ -136,6 +169,11 @@ const PANELS = {
          <button data-m="-5">Min −5</button><button data-m="5">Min +5</button>
        </div>
        ${state.clockWound ? "" : btn(has(state, "crank") ? "Fit the crank and wind" : "Wind the clock")}
+       <div class="chips">
+         <span class="chip">${state.clockWound ? "✓ wound" : "○ unwound"}<small>crank</small></span>
+         <span class="chip">${state.drawerOpen ? `${roman(sol.clockTime.hour)}:${roman(sol.clockTime.minute)}` : "? : ?"}<small>the note</small></span>
+         <span class="chip">${state.clockOpen ? "✓ open" : "○ shut"}<small>compartment</small></span>
+       </div>
        <p class="clue">${state.drawerOpen
          ? `The note said ${roman(sol.clockTime.hour)}:${roman(sol.clockTime.minute)}.`
          : "Somewhere, a note names its time."}</p>`,
@@ -168,6 +206,9 @@ const PANELS = {
     openPanel("safe", "🔐 Keypad safe",
       state.safeOpen ? `<p>Open, on green velvet. The silver key is yours.</p>`
         : `<p>${len === 4 ? "Four" : "Three"} digits. The keeper trusted the sky to remember them.</p>
+           <div class="chips">${state.solution.clusters.map((n, i) =>
+             `<span class="chip">${state.starsRead ? n : "✦"}<small>cluster ${i + 1}</small></span>`).join("")}
+             <span class="chip">${state.wrong}<small>wrong tries</small></span></div>
            <div class="big-readout" id="safe-read">${read()}</div>
            <div class="keypad">${[1,2,3,4,5,6,7,8,9,"C",0,"⏎"].map((k) => `<button data-k="${k}">${k}</button>`).join("")}</div>`,
       (p) => p.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
@@ -187,6 +228,8 @@ const PANELS = {
     openPanel("cabinet", "◉ Dial cabinet",
       state.cabinetOpen ? `<p>Open. The medallion's cushion keeps its star-shaped dent.</p>`
         : `<p>Three brass dials, six symbols each. The room shows the order somewhere.</p>
+           <div class="chips">${state.solution.dialAnswer.map((d, i) =>
+             `<span class="chip big">${DIAL_SYMBOLS[d]}<small>book ${i + 1}</small></span>`).join("")}</div>
            <div class="dials">${state.dials.map((d, i) => `
              <div class="dial"><button data-d="${i}" data-dir="1">▲</button>
              <div class="face">${DIAL_SYMBOLS[d]}</div>
@@ -207,6 +250,11 @@ const PANELS = {
   door() {
     openPanel("door", "🚪 Chained door",
       `<p>A chain, a silver padlock, and a star-shaped socket glowing faintly.</p>
+       <ul class="checklist">
+         <li class="${state.medallionSocketed ? "done" : ""}">${state.medallionSocketed ? "✓" : "○"} Star medallion ${state.medallionSocketed ? "socketed" : has(state, "starMedallion") ? "in hand" : "— still in the cabinet"}</li>
+         <li class="${state.escaped ? "done" : ""}">${state.escaped ? "✓" : "○"} Silver key ${has(state, "silverKey") || state.escaped ? "in hand" : "— still in the safe"}</li>
+         <li class="${state.escaped ? "done" : ""}">${state.escaped ? "✓" : "○"} Chain ${state.medallionSocketed ? "hangs slack" : "taut"}</li>
+       </ul>
        <p class="clue">${state.medallionSocketed ? "Medallion socketed; the chain hangs slack."
           : "Socket first, then key — the keeper's order."}</p>
        <div class="row">
@@ -226,11 +274,19 @@ function showWin() {
   $("overlay-card").innerHTML = `
     <p class="eyebrow">THE MOONKEEPER'S CONSERVATORY · NIGHT ${state.night === 2 ? "II" : "I"}</p>
     <h2>Out, under<br>the moon 🌙</h2>
-    <p>Escaped in <b>${fmtTime(state.elapsed)}</b> · score <b>★ ${state.score}</b>
-       · grade <b>${grade(state)}</b> · hints ${state.hintsUsed} · wrong tries ${state.wrong}
-       ${best ? `· best <b>${fmtTime(best)}</b>` : ""}</p>
+    <div class="stats">
+      <span class="chip big">${fmtTime(state.elapsed)}<small>escape time</small></span>
+      <span class="chip big">★ ${state.score}<small>score</small></span>
+      <span class="chip big">${grade(state)}<small>grade</small></span>
+      <span class="chip big">${state.hintsUsed}<small>hints</small></span>
+      <span class="chip big">${state.wrong}<small>wrong tries</small></span>
+      ${best ? `<span class="chip big">${fmtTime(best)}<small>best · Night ${state.night === 2 ? "II" : "I"}</small></span>` : ""}
+    </div>
+    <p class="locks-line">${locksHtml()}</p>
     <p class="how">Rug → drawer → clock → telescope → safe → cabinet → door.
        Every clue was in plain sight — and tomorrow night, every answer changes.</p>
+    <p class="teaser">🌧️ Night III stirs beyond the glass: five clusters, a five-minute
+       moon, rain on the panes… when the keeper returns.</p>
     <div class="row">
       ${state.night === 1 ? `<button id="night2-btn">🌙 Night II — harder</button>` : ""}
       <button id="again-btn">Lock me in again</button>
@@ -263,6 +319,8 @@ canvas.addEventListener("click", (e) => {
   if (!h) { closePanel(); return; }
   sfx.click(); PANELS[h.id]();
 });
+document.querySelector("#overlay-card .eyebrow").textContent =
+  "ONE ROOM · THREE LOCKS + A CHAINED DOOR · RAIN ON THE GLASS · EVERY NIGHT RE-ROLLED";
 $("start-btn").onclick = () => {
   state.started = true; $("overlay").hidden = true; sfx.unlock();
   toast("Locked in. Click anything that catches the moonlight."); refresh();
