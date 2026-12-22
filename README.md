@@ -4,15 +4,22 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/MiftzAff/moonkeeper-conservatory/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/MiftzAff/moonkeeper-conservatory/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-**The Moonkeeper's Conservatory — one room, three locks, one moon, every
-night re-rolled.** A complete escape-room game in the browser, drawn
+**The Moonkeeper's Conservatory III — Rain on the Glass. One room, three
+locks and a chained door, one moon, every night re-rolled.** A complete escape-room game in the browser, drawn
 entirely in code: a living moonlit glasshouse in a single frame — arched
 moon window with drifting moonbeams and a shooting star, the keeper's
 star chart, a ticking wall clock, three gilt book spines under a blinking
 owl's supervision, a locked desk drawer, a keypad safe, a three-dial
 cabinet, a lensless telescope, a cat asleep on the rug, and the chained
-door with its star-shaped socket and silver padlock. Candle flicker,
-pendulum sway, plant sway, dust motes and hover glow keep the room alive.
+door with its star-shaped socket and silver padlock. **v3, Rain on the
+Glass:** rain streaks and breath-fog on the moon window behind tied-back
+curtains, a volumetric moonbeam pooling on the rug, fireflies and star
+fairy-lights overhead, trailing ivy and a berry wreath round the door
+socket, a moon-phase garland, and the keeper's clutter everywhere — an
+hourglass, a jar of caught stars, book stacks, ink and quill, a watering
+can, slippers by the rug, and the cat asleep centre-rug where everyone
+can see it. Candle flicker, pendulum sway, clock gears, plant sway, dust
+motes and hover glow keep the room alive.
 
 **Replayable by seed:** every run rolls a new night from a seed shown in
 the HUD — the clock's roman-numeral time, the star-cluster counts that
@@ -28,7 +35,13 @@ lens and count the constellation's clusters → the safe keypad (silver
 key) → the cabinet dials in book-spine order (star medallion) → socket
 the medallion, turn the silver key, and walk out under the moon. A clue
 journal (**J**) logs everything found; the teapot, candle, letter,
-moonflowers and owl reward examining. No dead ends: wrong codes, times
+moonflowers and owl reward examining. A **locks tracker** in the HUD
+(drawer · safe · dials · door, plus the 8-step clue chain as dots) shows
+progress at a glance, and every close-up now recaps its clue — cluster
+and book-spine chips on the safe and cabinet, a socket/key/chain
+checklist on the door, wound/note/compartment chips on the clock. The
+win card breaks the escape down into a stats grid and teases **Night
+III**: five clusters, a five-minute moon, rain on the panes. No dead ends: wrong codes, times
 and dials only buzz, shake and cost a little score; a hint unlocks once
 the room has stalled, and the moon timer, score and S–D grade judge the
 escape. Procedural WebAudio ticks, clicks, dials and chimes under it all.
