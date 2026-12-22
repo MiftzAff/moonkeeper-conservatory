@@ -1,4 +1,4 @@
-// main.ts — the make.fun hand-in for The Moonkeeper's Conservatory.
+// main.ts — the make.fun hand-in for The Moonkeeper's Conservatory IV.
 // Copies game/ and screenshots/ beside this file to /output (or
 // $MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the kit's
 // buildDossier, at this bounty's caps: 4 screenshots of at most 256 KiB,
